@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"/>
+<title>Carpentry Workshop – 360 Hazard Hunt (Mobile)</title>
+<style>
+  :root{
+    --glass: rgba(0,0,0,.45);
+    --glass2: rgba(0,0,0,.35);
+  }
+  html,body{margin:0;padding:0;height:100%;background:#111;overscroll-behavior:none}
+  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  canvas{display:block;touch-action:none}
+
+  .title{
+    position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);
+    z-index:11;padding:10px 14px;
+    font-family:system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    font-weight:800;font-size:clamp(16px,3.6vw,32px);line-height:1.2;color:#fff;
+    background:var(--glass2);border-radius:14px;backdrop-filter:blur(6px);
+    box-shadow:0 8px 24px rgba(0,0,0,.35);text-align:center;max-width:min(92vw,900px)
+  }
+  .title span{
+    background:linear-gradient(90deg,#ff7a7a,#ffd56a,#7affb6,#73c5ff,#d29bff);
+    -webkit-background-clip:text;background-clip:text;color:transparent
+  }
+  .subtitle{margin-top:4px;font-weight:600;font-size:clamp(12px,2.8vw,14px);color:#ddd;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+
+  .ui{
+    position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 68px);z-index:10;
+    font-family:system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;color:#fff;
+    background:var(--glass);padding:10px 12px;border-radius:12px;
+    backdrop-filter:blur(6px);max-width:min(86vw,520px);font-size:clamp(13px,3.2vw,16px)
+  }
+  .found{color:#9cff9c}
+
+  .brand{
+    position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:12;
+    background:var(--glass2);border-radius:12px;padding:8px 10px;backdrop-filter:blur(6px)
+  }
+  .brand img{display:block;height:80px;width:auto}
+
+  .overlay{
+    position:fixed;inset:0;display:none;z-index:30;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.55);backdrop-filter:blur(6px);padding:16px
+  }
+  .overlay.show{display:flex}
+  .card{
+    width:min(860px,94vw);max-height:80vh;overflow:auto;background:#121212;color:#fff;padding:18px;border-radius:16px;
+    font-family:system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.5)
+  }
+  .card h2{margin:0 0 10px;font-size:clamp(18px,4.2vw,26px);
+    background:linear-gradient(90deg,#ffd56a,#7affb6,#73c5ff,#d29bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .q{margin:10px 0;padding:12px;background:rgba(255,255,255,.06);border-radius:10px}
+  .q b{color:#ffd56a}
+  .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+  .btn{background:#2b8cff;border:none;color:#fff;padding:12px 14px;border-radius:12px;font-weight:700;cursor:pointer;font-size:16px}
+  .btn.secondary{background:#444}
+  .center{text-align:center}
+  .big{font-size:clamp(20px,5vw,30px);font-weight:800}
+  #certLogo{display:none}
+
+  #celebrateOverlay .big { font-size: clamp(24px,6vw,40px); }
+
+  /* On-screen fullscreen button (touch devices only) */
+  .fs-btn{
+    position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 12px);z-index:12;
+    background:var(--glass2);color:#fff;border:none;border-radius:12px;padding:8px 10px;font-size:18px;
+    display:none
+  }
+  .fs-btn.show{display:block}
+</style>
+</head>
+<body>
+  <div class="title">
+    <span>Welcome to the Carpentry Workshop</span><br/>
+    Can you spot all 10 hazards?
+    <div class="subtitle">Find hazards and click on them</div>
+  </div>
+
+  <button id="fsBtn" class="fs-btn" aria-label="Fullscreen" title="Fullscreen">⛶</button>
+
+  <div class="ui" id="ui">
+    <div><b>Carpentry Workshop : Hazard Hunt</b></div>
+    <div id="score">Found 0 / 10</div>
+    <div id="list"></div>
+  </div>
+
+  <div class="brand"><img src="copc-logo.png" alt="City of Portsmouth College logo"/></div>
+  <img id="certLogo" src="copc-logo.png" alt="logo for certificate" crossorigin="anonymous"/>
+
+  <!-- Celebration (after all 10 found, before quiz) -->
+  <div id="celebrateOverlay" class="overlay">
+    <div class="card center">
+      <div class="big">🎉 Great work! All hazards found!</div>
+      <p>Quick quiz coming up to cement the learning.</p>
+      <div class="btns" style="justify-content:center;margin-top:14px;">
+        <button class="btn" id="startQuizBtn">Start Quiz</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quiz -->
+  <div id="quizOverlay" class="overlay">
+    <div class="card" id="quizCard">
+      <h2>Quick Quiz – Hazard Reflection</h2>
+      <div id="quizContainer"></div>
+      <div class="btns">
+        <button class="btn secondary" id="cancelQuizBtn">Close</button>
+        <button class="btn" id="submitQuizBtn">Submit Answers</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results / Certificate -->
+  <div id="resultOverlay" class="overlay">
+    <div class="card center">
+      <div class="big" id="resultTitle">🏁 Final Scoreboard</div>
+      <p id="resultMsg"></p>
+      <div id="hazardSummary" style="text-align:left;max-width:700px;margin:10px auto 0;font-size:14px;"></div>
+      <div class="btns" style="justify-content:center;margin-top:14px;">
+        <a id="certDownload" class="btn" href="#" download="Carpentry-Hazard-Certificate.png">Download Certificate</a>
+        <button class="btn secondary" id="closeResultBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.3/lib/p5.min.js"></script>
+  <script src="sketch.js"></script>
+</body>
+</html>
